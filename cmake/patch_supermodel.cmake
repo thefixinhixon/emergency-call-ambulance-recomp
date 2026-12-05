@@ -138,5 +138,28 @@ _eca_replace_once(isc
   message(STATUS "patch_supermodel: patched InputSystem.cpp (AXIS9-12 bindings)")
 endif()
 
+# The axis range checks must cover S3..S6 as well. Without this, CreateJoySource()
+# returns NULL for JoyS3Axis..JoyS6AxisNeg and GetJoySource() dereferences it, so
+# Set/Add on the Controls tab (and -config-inputs) crashes as soon as any joystick
+# is connected (issues #3, #4, #5). Kept separate from the block above so trees
+# patched by an older version of this script still get it.
+file(READ ${_isrc}/InputSystem.cpp isc)
+if(isc MATCHES "joyPart <= JoyS6AxisNeg; // ECA")
+  message(STATUS "patch_supermodel: InputSystem.cpp axis range already patched")
+else()
+_eca_replace_once(isc
+  "  return joyPart >= JoyXAxis && joyPart <= JoyS2AxisNeg;"
+  "  return joyPart >= JoyXAxis && joyPart <= JoyS6AxisNeg; // ECA: was JoyS2AxisNeg"
+  "IsAxis range")
+_eca_replace_once(isc
+  "  return joyPart >= JoyS1Axis && joyPart <= JoyS2AxisNeg;"
+  "  return joyPart >= JoyS1Axis && joyPart <= JoyS6AxisNeg; // ECA: was JoyS2AxisNeg"
+  "IsSliderAxis range")
+  string(REPLACE "\r\n" "\n" isc "${isc}")
+  string(REPLACE "\n" "\r\n" isc "${isc}")
+  file(WRITE ${_isrc}/InputSystem.cpp "${isc}")
+  message(STATUS "patch_supermodel: patched InputSystem.cpp (IsAxis/IsSliderAxis cover AXIS9-12)")
+endif()
+
 set_property(DIRECTORY ${CMAKE_SOURCE_DIR} APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   ${_isrc}/InputSystem.h ${_isrc}/InputSystem.cpp)
